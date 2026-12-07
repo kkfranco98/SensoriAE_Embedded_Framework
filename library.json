@@ -1,0 +1,27 @@
+{
+  "name": "SensoriAE_Embedded_Framework",
+  "version": "0.3.0",
+  "description": "Embedded framework for sensor acquisition, sample processing, and data storage.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kkfranco98/SensoriAE_Embedded_Framework.git"
+  },
+  "authors": [
+    {
+      "name": "Francesco Simonetti",
+      "maintainer": true
+    }
+  ],
+  "frameworks": [
+    "arduino"
+  ],
+  "platforms": [
+    "espressif32"
+  ],
+  "headers": "SensoriAE_Embedded_Framework.h",
+  "dependencies": {
+    "kkfranco98/FIR_Filters": "2.0.4",
+    "kkfranco98/TinyRingBuffer": "1.0.0",
+    "gyverlibs/UnixTime": "1.1.0"
+  }
+}

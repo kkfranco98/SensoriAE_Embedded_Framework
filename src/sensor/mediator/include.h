@@ -1,0 +1,4 @@
+#pragma once
+
+#include "samples_retriever_mediator/samples_retriever_mediator.hpp"
+#include "required_samples_retriever_mediator/required_samples_retriever_mediator.hpp"
