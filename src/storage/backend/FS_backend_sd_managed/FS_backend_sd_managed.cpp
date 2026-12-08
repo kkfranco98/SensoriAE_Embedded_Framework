@@ -146,6 +146,9 @@ namespace SensoriAE::Storage::Backend
 
 #if defined(ARDUINO_ARCH_ESP32)
         File f = SD.open(path, m, create);
+        if (!f)
+            notify_io_error();
+        return f;
 #else
         // Fallback generico
         if (!create)
@@ -185,20 +188,6 @@ namespace SensoriAE::Storage::Backend
         }
 
         return File();
-#endif
-
-        // ESP32 path
-        // Se fallisce, segnala errore
-        // (nota: per alcuni errori SD.open ritorna invalido)
-        // e la SD potrebbe essere "down" => recovery.
-#if defined(ARDUINO_ARCH_ESP32)
-        // Se siamo qui, f è già creato
-        // (ma non abbiamo salvato la variabile in questo ramo)
-        // Quindi duplico in modo semplice:
-        File f2 = SD.open(path, m, create);
-        if (!f2)
-            notify_io_error();
-        return f2;
 #endif
     }
 
