@@ -2,7 +2,7 @@
 
 #include "sensor/block/abstract_block/abstract_block.h"
 
-#include <FIR_Filters.h>
+#include <FIR_Filter_post_multiplication/FIR_Filter_post_multiplication.hpp>
 
 namespace SensoriAE::Block
 {
@@ -18,7 +18,7 @@ namespace SensoriAE::Block
                                    INPUT_SAMPLE_TYPE::axes>;
 
     private:
-        std::array<FIR_Filter_post_multiplication<OUTPUT_SAMPLE_VALUE_TYPE, 2>,
+        std::array<FIR_Filters::FIR_Filter_post_multiplication<OUTPUT_SAMPLE_VALUE_TYPE, 2>,
                    INPUT_SAMPLE_TYPE::axes>
             _filters_for_derivative;
 
@@ -37,7 +37,7 @@ namespace SensoriAE::Block
                 {
                     _filters_for_derivative[i].add_sample(casted_sample.axis(i),
                                                           casted_sample.get_time_since_boot_in_microseconds(),
-                                                          TimeUnit::MICROSECONDS);
+                                                          FIR_Filters::TimeUnit::MICROSECONDS);
                 }
 
                 handled = true;

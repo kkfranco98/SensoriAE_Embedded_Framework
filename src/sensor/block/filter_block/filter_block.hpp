@@ -2,6 +2,8 @@
 
 #include "sensor/block/abstract_block/abstract_block.h"
 
+#include <basics/Sample.hpp>
+
 namespace SensoriAE::Block
 {
     template <class FILTER_TYPE, class INPUT_SAMPLE_TYPE, byte OUTPUT_BYTE_ID>
@@ -31,7 +33,7 @@ namespace SensoriAE::Block
                 {
                     _filters[i].add_sample(casted_sample.axis(i),
                                            casted_sample.get_time_since_boot_in_microseconds(),
-                                           TimeUnit::MICROSECONDS);
+                                           FIR_Filters::TimeUnit::MICROSECONDS);
                     handled = true;
                 }
 
