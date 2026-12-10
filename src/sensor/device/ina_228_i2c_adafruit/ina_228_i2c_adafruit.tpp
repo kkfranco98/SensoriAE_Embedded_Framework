@@ -32,20 +32,30 @@ namespace SensoriAE::Device
             return false;
         }
 
-        if (!_ina228.begin(_I2C_address))
+#if defined(ARDUINO_ARCH_ESP32)
+        const auto bus_semaphore = _semaphore_for_bus;
+        if (bus_semaphore != nullptr && xSemaphoreTake(bus_semaphore, _bus_timeout) != pdTRUE)
         {
+            SensoriAE_WARN("INA_228_I2C_Adafruit: bus semaphore not taken");
             return false;
         }
+#endif
 
-        _config = config;
-
-        if (_config.configure_shunt)
+        const bool ready = _ina228.begin(_I2C_address);
+        if (ready)
         {
-            _ina228.setShunt(_config.shunt_resistance_ohm, _config.max_expected_current_a);
+            _config = config;
+            if (_config.configure_shunt)
+                _ina228.setShunt(_config.shunt_resistance_ohm, _config.max_expected_current_a);
         }
 
-        this->_is_ready = true;
-        return this->_is_ready;
+#if defined(ARDUINO_ARCH_ESP32)
+        if (bus_semaphore != nullptr)
+            xSemaphoreGive(bus_semaphore);
+#endif
+
+        this->_is_ready = ready;
+        return ready;
     }
 
     TEMPLATE_INSTANTIATION_MACRO_FOR_INA_228_ADAFRUIT
@@ -57,11 +67,32 @@ namespace SensoriAE::Device
             return;
         }
 
+#if defined(ARDUINO_ARCH_ESP32)
+        const auto bus_semaphore = _semaphore_for_bus;
+        if (bus_semaphore != nullptr && xSemaphoreTake(bus_semaphore, _bus_timeout) != pdTRUE)
+        {
+            SensoriAE_WARN("INA_228_I2C_Adafruit: bus semaphore not taken");
+            return;
+        }
+#endif
+
         uint64_t temp_micros = SensoriAE::Time::Micros_Timer::get_micros();
 
         float voltage = _ina228.readBusVoltage(); //! readBusVoltage() returns voltage in V
         float current = _ina228.readCurrent();    //! readCurrent() returns current in mA
         // TYPE_POWER power = _ina228.getPower(); //TODO
+
+#if defined(ARDUINO_ARCH_ESP32)
+        if (bus_semaphore != nullptr)
+            xSemaphoreGive(bus_semaphore);
+
+        const auto publish_semaphore = _semaphore_for_publish;
+        if (publish_semaphore != nullptr && xSemaphoreTake(publish_semaphore, _publish_timeout) != pdTRUE)
+        {
+            SensoriAE_WARN("INA_228_I2C_Adafruit: publish semaphore not taken");
+            return;
+        }
+#endif
 
         //! ----- Voltage notify -----
         switch (VOLTAGE_MEASUREMENT_UNIT)
@@ -112,6 +143,10 @@ namespace SensoriAE::Device
         }
 
         // TODO aggiungere gli altri
+#if defined(ARDUINO_ARCH_ESP32)
+        if (publish_semaphore != nullptr)
+            xSemaphoreGive(publish_semaphore);
+#endif
     }
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "SensoriAE_Embedded_Framework",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Embedded framework for sensor acquisition, sample processing, and data storage.",
   "repository": {
     "type": "git",

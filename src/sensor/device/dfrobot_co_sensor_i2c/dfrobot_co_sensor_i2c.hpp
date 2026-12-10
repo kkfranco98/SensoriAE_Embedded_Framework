@@ -15,6 +15,8 @@
 #include <DFRobot_MultiGasSensor.h>
 
 #if defined(ARDUINO_ARCH_ESP32)
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #define SENSORIAE_HAS_FREERTOS 1
 #else
 #define SENSORIAE_HAS_FREERTOS 0
@@ -79,6 +81,9 @@ namespace SensoriAE::Device
         Class_Diagnostic_Channel _diagnostic_channel;
 
 #if SENSORIAE_HAS_FREERTOS
+        static constexpr TickType_t default_bus_timeout = pdMS_TO_TICKS(100);
+        SemaphoreHandle_t _semaphore_for_bus = nullptr;
+        TickType_t _bus_timeout = default_bus_timeout;
         SemaphoreHandle_t _semaphore_for_publish;
 #endif
 
@@ -96,6 +101,13 @@ namespace SensoriAE::Device
             float max_valid_voltage_v = 3.1f);
 
 #if SENSORIAE_HAS_FREERTOS
+        // The caller owns the semaphore and configures it before starting the tasks.
+        void set_semaphore_for_bus(SemaphoreHandle_t semaphore, TickType_t timeout = default_bus_timeout)
+        {
+            _semaphore_for_bus = semaphore;
+            _bus_timeout = timeout;
+        }
+
         void set_semaphore_for_publish(SemaphoreHandle_t &semaphore) { _semaphore_for_publish = semaphore; }
 #endif
 

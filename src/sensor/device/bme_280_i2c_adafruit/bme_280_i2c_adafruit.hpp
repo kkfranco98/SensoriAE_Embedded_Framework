@@ -21,6 +21,11 @@
 #include <Wire.h>
 #include <Adafruit_BME280.h>
 
+#if defined(ARDUINO_ARCH_ESP32)
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#endif
+
 namespace SensoriAE::Device
 {
 
@@ -67,6 +72,14 @@ namespace SensoriAE::Device
         Class_Altitude_Channel _altitude_channel;
         Class_Humidity_Channel _humidity_channel;
 
+#if defined(ARDUINO_ARCH_ESP32)
+        static constexpr TickType_t default_semaphore_timeout = pdMS_TO_TICKS(100);
+        SemaphoreHandle_t _semaphore_for_bus = nullptr;
+        SemaphoreHandle_t _semaphore_for_publish = nullptr;
+        TickType_t _bus_timeout = default_semaphore_timeout;
+        TickType_t _publish_timeout = default_semaphore_timeout;
+#endif
+
     public:
         BME_280_I2C_Adafruit() = delete;
         BME_280_I2C_Adafruit(const BME_280_I2C_Adafruit &) = delete;
@@ -75,6 +88,21 @@ namespace SensoriAE::Device
 
         bool begin() override;
         void refresh_value() override;
+
+#if defined(ARDUINO_ARCH_ESP32)
+        // The caller owns the semaphores and configures them before starting the tasks.
+        void set_semaphore_for_bus(SemaphoreHandle_t semaphore, TickType_t timeout = default_semaphore_timeout)
+        {
+            _semaphore_for_bus = semaphore;
+            _bus_timeout = timeout;
+        }
+
+        void set_semaphore_for_publish(SemaphoreHandle_t semaphore, TickType_t timeout = default_semaphore_timeout)
+        {
+            _semaphore_for_publish = semaphore;
+            _publish_timeout = timeout;
+        }
+#endif
 
         Adafruit_BME280 &get_bme280_object() { return _bme280; };
 

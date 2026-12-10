@@ -41,7 +41,27 @@ namespace SensoriAE::Device
     TEMPLATE_INSTANTIATION_MACRO_FOR_DFROBOT_CO_SENSOR_I2C
     bool DFRobot_CO_Sensor_I2C<TEMPLATE_ARGUMENTS_MACRO_FOR_DFROBOT_CO_SENSOR_I2C>::begin()
     {
+#if SENSORIAE_HAS_FREERTOS
+        const auto bus_semaphore = _semaphore_for_bus;
+        if (bus_semaphore != nullptr && xSemaphoreTake(bus_semaphore, _bus_timeout) != pdTRUE)
+        {
+            SensoriAE_WARN("DFRobot_CO_Sensor_I2C: bus semaphore not taken");
+            return false;
+        }
+#endif
+
         this->_is_ready = _gas.begin();
+        bool passive_mode_set = false;
+        if (this->_is_ready)
+        {
+            passive_mode_set = _gas.changeAcquireMode(DFRobot_GAS::PASSIVITY);
+            _gas.setTempCompensation(_enable_temp_compensation ? DFRobot_GAS::ON : DFRobot_GAS::OFF);
+        }
+
+#if SENSORIAE_HAS_FREERTOS
+        if (bus_semaphore != nullptr)
+            xSemaphoreGive(bus_semaphore);
+#endif
 
         if (!this->_is_ready)
         {
@@ -49,12 +69,10 @@ namespace SensoriAE::Device
             return false;
         }
 
-        if (!_gas.changeAcquireMode(DFRobot_GAS::PASSIVITY))
+        if (!passive_mode_set)
         {
             SensoriAE_WARN("DFRobot_CO_Sensor_I2C: failed to set PASSIVITY mode");
         }
-
-        _gas.setTempCompensation(_enable_temp_compensation ? DFRobot_GAS::ON : DFRobot_GAS::OFF);
 
         _last_status = Diagnostic_Status::OK;
         return true;
@@ -106,10 +124,24 @@ namespace SensoriAE::Device
 
         for (uint8_t i = 0; i < _diagnostic_samples_count; ++i)
         {
+#if SENSORIAE_HAS_FREERTOS
+            const auto bus_semaphore = _semaphore_for_bus;
+            if (bus_semaphore != nullptr && xSemaphoreTake(bus_semaphore, _bus_timeout) != pdTRUE)
+            {
+                SensoriAE_WARN("DFRobot_CO_Sensor_I2C: bus semaphore not taken");
+                return Diagnostic_Status::COMM_FAULT;
+            }
+#endif
+
             const bool type_is_co = _read_type_is_co();
             const float temperature_c = _gas.readTempC();
             const float voltage_v = _gas.getSensorVoltage();
             const float ppm = _gas.readGasConcentrationPPM();
+
+#if SENSORIAE_HAS_FREERTOS
+            if (bus_semaphore != nullptr)
+                xSemaphoreGive(bus_semaphore);
+#endif
 
             const bool voltage_ok = (voltage_v >= _min_valid_voltage_v && voltage_v <= _max_valid_voltage_v);
             const bool temp_ok = (temperature_c > -50.0f && temperature_c < 100.0f);
@@ -181,12 +213,26 @@ namespace SensoriAE::Device
             return;
         }
 
+#if SENSORIAE_HAS_FREERTOS
+        const auto bus_semaphore = _semaphore_for_bus;
+        if (bus_semaphore != nullptr && xSemaphoreTake(bus_semaphore, _bus_timeout) != pdTRUE)
+        {
+            SensoriAE_WARN("DFRobot_CO_Sensor_I2C: bus semaphore not taken");
+            return;
+        }
+#endif
+
         const uint64_t temp_micros = SensoriAE::Time::Micros_Timer::get_micros();
 
         _last_type_is_co = _read_type_is_co();
         _last_ppm = _gas.readGasConcentrationPPM();
         _last_temperature_c = _gas.readTempC();
         _last_voltage_v = _gas.getSensorVoltage();
+
+#if SENSORIAE_HAS_FREERTOS
+        if (bus_semaphore != nullptr)
+            xSemaphoreGive(bus_semaphore);
+#endif
 
         //! ----- quick consistency check -----
         if (!_last_type_is_co)
@@ -211,7 +257,8 @@ namespace SensoriAE::Device
         }
 
 #if SENSORIAE_HAS_FREERTOS
-        if (xSemaphoreTake(_semaphore_for_publish, 1000 / portTICK_PERIOD_MS) == pdTRUE)
+        if (_semaphore_for_publish == nullptr ||
+            xSemaphoreTake(_semaphore_for_publish, pdMS_TO_TICKS(1000)) == pdTRUE)
         {
 #endif
             //! ----- ppm notify -----
@@ -254,7 +301,8 @@ namespace SensoriAE::Device
                     DIAGNOSTIC_BYTE_ID));
 
 #if SENSORIAE_HAS_FREERTOS
-            xSemaphoreGive(_semaphore_for_publish);
+            if (_semaphore_for_publish != nullptr)
+                xSemaphoreGive(_semaphore_for_publish);
         }
         else
         {

@@ -20,7 +20,22 @@ namespace SensoriAE::Device
     TEMPLATE_INSTANTIATION_MACRO_FOR_BME_280_I2C_ADAFRUIT
     bool BME_280_I2C_Adafruit<TEMPLATE_ARGUMENTS_MACRO_FOR_BME_280_I2C_ADAFRUIT>::begin()
     {
+#if defined(ARDUINO_ARCH_ESP32)
+        const auto bus_semaphore = _semaphore_for_bus;
+        if (bus_semaphore != nullptr && xSemaphoreTake(bus_semaphore, _bus_timeout) != pdTRUE)
+        {
+            SensoriAE_WARN("BME_280_I2C_Adafruit: bus semaphore not taken");
+            return false;
+        }
+#endif
+
         this->_is_ready = _bme280.begin(_I2C_address);
+
+#if defined(ARDUINO_ARCH_ESP32)
+        if (bus_semaphore != nullptr)
+            xSemaphoreGive(bus_semaphore);
+#endif
+
         return this->_is_ready;
     }
 
@@ -33,12 +48,33 @@ namespace SensoriAE::Device
             return;
         }
 
+#if defined(ARDUINO_ARCH_ESP32)
+        const auto bus_semaphore = _semaphore_for_bus;
+        if (bus_semaphore != nullptr && xSemaphoreTake(bus_semaphore, _bus_timeout) != pdTRUE)
+        {
+            SensoriAE_WARN("BME_280_I2C_Adafruit: bus semaphore not taken");
+            return;
+        }
+#endif
+
         uint64_t temp_micros = SensoriAE::Time::Micros_Timer::get_micros();
 
         float pressure = _bme280.readPressure();
         float temperature = _bme280.readTemperature();
         float altitude = _bme280.readAltitude(SEALEVELPRESSURE_HPA);
         float humidity = _bme280.readHumidity();
+
+#if defined(ARDUINO_ARCH_ESP32)
+        if (bus_semaphore != nullptr)
+            xSemaphoreGive(bus_semaphore);
+
+        const auto publish_semaphore = _semaphore_for_publish;
+        if (publish_semaphore != nullptr && xSemaphoreTake(publish_semaphore, _publish_timeout) != pdTRUE)
+        {
+            SensoriAE_WARN("BME_280_I2C_Adafruit: publish semaphore not taken");
+            return;
+        }
+#endif
 
         //! ----- pressure notify -----
         switch (PRESSURE_MEASUREMENT_UNIT)
@@ -119,6 +155,11 @@ namespace SensoriAE::Device
             SensoriAE_PANIC("Panic Error in BME_280_I2C_Adafruit: Humidity measurement unit not supported");
             break;
         }
+
+#if defined(ARDUINO_ARCH_ESP32)
+        if (publish_semaphore != nullptr)
+            xSemaphoreGive(publish_semaphore);
+#endif
     }
 }
 

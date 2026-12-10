@@ -17,6 +17,11 @@
 #include <Wire.h>
 #include <Adafruit_INA228.h>
 
+#if defined(ARDUINO_ARCH_ESP32)
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#endif
+
 namespace SensoriAE::Device
 {
     struct INA_228_I2C_Adafruit_Config
@@ -67,6 +72,14 @@ namespace SensoriAE::Device
         Class_Voltage_Channel _voltage_channel;
         Class_Current_Channel _current_channel;
 
+#if defined(ARDUINO_ARCH_ESP32)
+        static constexpr TickType_t default_semaphore_timeout = pdMS_TO_TICKS(100);
+        SemaphoreHandle_t _semaphore_for_bus = nullptr;
+        SemaphoreHandle_t _semaphore_for_publish = nullptr;
+        TickType_t _bus_timeout = default_semaphore_timeout;
+        TickType_t _publish_timeout = default_semaphore_timeout;
+#endif
+
     public:
         INA_228_I2C_Adafruit() = delete;
         INA_228_I2C_Adafruit(const INA_228_I2C_Adafruit &) = delete;
@@ -78,6 +91,21 @@ namespace SensoriAE::Device
         bool begin() override;
         bool begin(const INA_228_I2C_Adafruit_Config &config);
         void refresh_value() override;
+
+#if defined(ARDUINO_ARCH_ESP32)
+        // The caller owns the semaphores and configures them before starting the tasks.
+        void set_semaphore_for_bus(SemaphoreHandle_t semaphore, TickType_t timeout = default_semaphore_timeout)
+        {
+            _semaphore_for_bus = semaphore;
+            _bus_timeout = timeout;
+        }
+
+        void set_semaphore_for_publish(SemaphoreHandle_t semaphore, TickType_t timeout = default_semaphore_timeout)
+        {
+            _semaphore_for_publish = semaphore;
+            _publish_timeout = timeout;
+        }
+#endif
 
         Class_Voltage_Channel &get_voltage_channel() { return _voltage_channel; }
         Class_Current_Channel &get_current_channel() { return _current_channel; }
