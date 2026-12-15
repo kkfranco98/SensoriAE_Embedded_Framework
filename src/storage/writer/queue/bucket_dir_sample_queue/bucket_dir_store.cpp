@@ -43,6 +43,10 @@ namespace SensoriAE::Storage::Writer::Detail
             init_state_empty();
             (void)save_state_atomic();
         }
+        else if (!recover_finalized_push())
+        {
+            return false;
+        }
 
         // LIFO repair: se top mancante, tail-- finché consistente.
         repair_top_best_effort();
@@ -448,6 +452,31 @@ namespace SensoriAE::Storage::Writer::Detail
             return false;
 
         return true;
+    }
+
+    bool Bucket_Dir_Store::recover_finalized_push()
+    {
+        char path[128];
+        if (!build_sample_final_path(_state.tail_bucket, _state.tail_index, path, sizeof(path)))
+            return false;
+        if (!_fs->exists(path))
+            return true;
+
+        File sample = _fs->open(path, Backend::FS_Backend_Interface::Open_Mode::Read, false);
+        const bool finalized = sample && !sample.isDirectory() && sample.size() > 0;
+        if (sample)
+            sample.close();
+        if (!finalized)
+            return false;
+
+        // The sample rename precedes the index write. Recover only the next slot.
+        const State previous = _state;
+        advance_tail_one();
+        if (save_state_atomic())
+            return true;
+
+        _state = previous;
+        return false;
     }
 
     void Bucket_Dir_Store::repair_top_best_effort()

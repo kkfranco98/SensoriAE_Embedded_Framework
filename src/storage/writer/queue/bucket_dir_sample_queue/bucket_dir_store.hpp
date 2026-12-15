@@ -94,6 +94,7 @@ namespace SensoriAE::Storage::Writer::Detail
         bool compute_top_pos(uint32_t &out_bucket, uint16_t &out_index) const;
 
         // --- repair ---
+        bool recover_finalized_push();
         void repair_top_best_effort();
 
         // --- cleanup ---
