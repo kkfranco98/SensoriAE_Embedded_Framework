@@ -56,12 +56,21 @@ namespace SensoriAE::Device
 
         // TODO aggiungere gli altri
 
+        class Checked_INA228 : public Adafruit_INA228
+        {
+            bool read_counts(uint8_t address, uint32_t &counts);
+
+        public:
+            bool read_bus_voltage(float &voltage_v);
+            bool read_current(float &current_ma);
+        };
+
     protected:
         //! ----- I2C address -----
         uint8_t _I2C_address;
 
         //! ----- sensor -----
-        Adafruit_INA228 _ina228;
+        Checked_INA228 _ina228;
         INA_228_I2C_Adafruit_Config _config;
 
         //! ----- channels -----
